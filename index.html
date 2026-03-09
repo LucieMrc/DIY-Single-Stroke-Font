@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" type="image/x-icon" href="favicon.png" />
+    <title>Générateur de Typo Single Stroke (Axidraw)</title>
+    <style>
+      :root {
+        --primary: #760587;
+        --bg: #f7f4f7;
+        --box-bg: #ffffff;
+        --border: #ded1e0;
+        --hover: #e8f0fe;
+      }
+      body {
+        font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+        background-color: var(--bg);
+        color: #231521;
+        margin: 0;
+        padding: 20px;
+      }
+      header {
+        max-width: 1000px;
+        margin: 0 auto 30px auto;
+        text-align: center;
+        color: var(--primary);
+      }
+      .how-to-use {
+        max-width: 940px;
+        margin: 0 auto 30px auto;
+        background: #fee8fe;
+        padding: 20px 30px;
+        border-radius: 6px;
+        font-size: 15px;
+        line-height: 1.6;
+        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+      }
+      .how-to-use h2 {
+        margin-top: 0;
+        font-size: 18px;
+        color: #7e2c82;
+      }
+      .how-to-use code {
+        background: #fbd2fc;
+        padding: 2px 6px;
+        border-radius: 4px;
+        font-family: Consolas, monospace;
+        font-size: 14px;
+        color: #5d1a5c;
+      }
+      .controls {
+        background: var(--box-bg);
+        padding: 20px;
+        border-radius: 8px;
+        box-shadow: 0 4px 6px rgba(0, 0, 0, 0.05);
+        display: flex;
+        flex-wrap: wrap;
+        gap: 20px;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 30px;
+        max-width: 1000px;
+        margin-left: auto;
+        margin-right: auto;
+      }
+      .controls input {
+        padding: 10px;
+        border: 1px solid var(--border);
+        border-radius: 4px;
+        font-size: 16px;
+      }
+      button {
+        background-color: var(--primary);
+        color: white;
+        border: none;
+        padding: 10px 20px;
+        border-radius: 4px;
+        font-size: 16px;
+        cursor: pointer;
+        transition: background 0.2s;
+      }
+      button:hover {
+        background-color: #fb00ff;
+      }
+      #grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+        gap: 15px;
+        max-width: 1000px;
+        margin: 0 auto;
+      }
+      .dropzone {
+        background: var(--box-bg);
+        border: 2px dashed var(--border);
+        border-radius: 8px;
+        height: 120px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        position: relative;
+        transition: all 0.2s;
+        overflow: hidden;
+      }
+      .dropzone.dragover {
+        background-color: var(--hover);
+        border-color: var(--primary);
+      }
+      .dropzone.has-file {
+        border-style: solid;
+        border-color: var(--primary);
+        background-color: #fdfdfd;
+      }
+      .char-label {
+        position: absolute;
+        top: 5px;
+        left: 8px;
+        font-size: 14px;
+        font-weight: bold;
+        color: #fb00ff;
+      }
+      .preview {
+        width: 80%;
+        height: 80%;
+        margin-top: 15px;
+      }
+      .preview svg {
+        width: 100%;
+        height: 100%;
+        overflow: visible;
+      }
+      .options {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-size: 14px;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>Générateur de Typo Single Stroke</h1>
+      <p>
+        Glissez-déposez vos fichiers SVG pour créer une police compatible
+        Axidraw.
+      </p>
+    </header>
+
+    <div class="how-to-use">
+      <h2>Comment ça marche ?</h2>
+      <ol>
+        <li>
+          <strong>Dans Inkscape :</strong> Document 1000x1000px. Dessinez vos
+          lettres en respectant une ligne de base (par défaut Y=800).
+        </li>
+        <li>
+          <strong>Important :</strong> Sélectionnez votre chemin et faites
+          <code>Chemin > Combiner</code> (Ctrl+K) même s'il n'y a qu'un trait.
+          Cela nettoie les transformations.
+        </li>
+        <li>Enregistrez en "SVG Simple" ou "Inkscape SVG".</li>
+        <li>
+          Glissez les fichiers ici.
+          <strong>Le script retournera automatiquement les lettres</strong> pour
+          qu'elles soient à l'endroit dans la police.
+        </li>
+      </ol>
+    </div>
+
+    <div class="controls">
+      <div style="display: flex; gap: 15px; align-items: center; flex-wrap: wrap;">
+        <div>
+          <label for="fontName">Nom : </label>
+          <input type="text" id="fontName" value="MaPoliceAxidraw" />
+        </div>
+        <div>
+          <label for="baseline" title="Position Y de la ligne sur laquelle reposent les lettres dans Inkscape">Ligne de base Y (px) : </label>
+          <input type="number" id="baseline" value="800" style="width: 80px" />
+        </div>
+      </div>
+
+      <div class="options">
+        <input type="checkbox" id="autoFlip" checked />
+        <label for="autoFlip">Inverser le Y (Correction Axidraw)</label>
+      </div>
+
+      <button onclick="exportSVGFont()">Télécharger la typo</button>
+    </div>
+
+    <div id="grid"></div>
+
+    <script>
+      const charsList =
+        "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789.,!?'()".split(
+          ""
+        );
+      const glyphData = {};
+
+      function initGrid() {
+        const grid = document.getElementById("grid");
+        charsList.forEach((char) => {
+          const box = document.createElement("div");
+          box.className = "dropzone";
+          const labelText = char === " " ? "Espace" : char;
+          box.innerHTML = `<span class="char-label">${labelText}</span><div class="preview"></div>`;
+
+          box.addEventListener("dragover", (e) => {
+            e.preventDefault();
+            box.classList.add("dragover");
+          });
+          box.addEventListener("dragleave", () => {
+            box.classList.remove("dragover");
+          });
+          box.addEventListener("drop", (e) => {
+            e.preventDefault();
+            box.classList.remove("dragover");
+            handleDrop(e, char, box);
+          });
+          grid.appendChild(box);
+        });
+      }
+
+      function handleDrop(e, char, box) {
+        const file = e.dataTransfer.files[0];
+        if (!file || file.type !== "image/svg+xml")
+          return alert("Fichier SVG invalide.");
+        const reader = new FileReader();
+        reader.onload = (event) => extractPath(event.target.result, char, box);
+        reader.readAsText(file);
+      }
+
+      function extractPath(svgText, char, box) {
+        const parser = new DOMParser();
+        const svgDoc = parser.parseFromString(svgText, "image/svg+xml");
+        const paths = svgDoc.getElementsByTagName("path");
+        if (paths.length === 0) {
+            alert("Aucun <path> trouvé. Convertissez vos objets en chemins (Ctrl+Shift+C) dans Inkscape !");
+            return;
+        }
+
+        // Combiner tous les chemins en un seul
+        let combinedD = "";
+        for (let i = 0; i < paths.length; i++) {
+            let d = paths[i].getAttribute("d").trim();
+            // CORRECTION 1 : Un 'm' minuscule au début d'un path est absolu dans Inkscape.
+            // Mais si on le concatène à la suite d'un autre path, il devient relatif au point précédent !
+            // Cela décalait (déstructurait) les lettres composées de plusieurs traits.
+            // On force donc le premier 'm' en 'M' majuscule.
+            d = d.replace(/^\s*m/, 'M');
+            combinedD += d + " ";
+        }
+        
+        const pathTag = document.createElementNS("http://www.w3.org/2000/svg", "path");
+        pathTag.setAttribute("d", combinedD);
+
+        // 1. Calculer la BBox en enveloppant dans un SVG temporaire
+        const tempSvg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+        tempSvg.setAttribute("width", "1000");
+        tempSvg.setAttribute("height", "1000");
+        tempSvg.appendChild(pathTag);
+        document.body.appendChild(tempSvg);
+        const bbox = pathTag.getBBox();
+        document.body.removeChild(tempSvg);
+
+        // 2. Paramètres de transformation
+        // FIX : On ne met plus à l'échelle automatiquement pour ne pas déformer les lettres !
+        // On garde l'échelle 1:1 par rapport au document Inkscape.
+        const scale = 1; 
+        const flipY = document.getElementById("autoFlip").checked;
+        const baseline = parseFloat(document.getElementById("baseline").value) || 800;
+
+        // 3. Appliquer la transformation à chaque point du chemin
+        const originalD = pathTag.getAttribute("d");
+        const transformedD = transformPathData(originalD, scale, flipY, bbox, baseline);
+
+        glyphData[char] = {
+            d: transformedD,
+            // La largeur de la lettre est sa largeur réelle + 40px de marges (20px de chaque côté)
+            width: Math.round(bbox.width) + 40
+        };
+
+        const preview = box.querySelector(".preview");
+        // Pour la preview, on ajuste la viewBox pour bien voir la lettre originale
+        preview.innerHTML = `<svg viewBox="${bbox.x - 20} ${bbox.y - 20} ${bbox.width + 40} ${bbox.height + 40}"><path d="${originalD}" stroke="#760587" stroke-width="10" fill="none" stroke-linecap="round"/></svg>`;
+        box.classList.add("has-file");
+      }
+
+      function transformPathData(d, scale, flipY, bbox, baseline) {
+        const commandRegex = /([a-zA-Z])([^a-zA-Z]*)/g;
+        
+        return d.replace(commandRegex, (match, cmd, args) => {
+            // CORRECTION 2 : Extraire les nombres de manière robuste. 
+            // Inkscape omet souvent les espaces avant les nombres négatifs (ex: "10-20").
+            // L'ancien split() perdait le "-20", ce qui déformait complètement certains tracés.
+            const argList = args.match(/-?\d*\.?\d+(?:[eE][-+]?\d+)?/g) || [];
+            const newArgs = [];
+            const cmdUpper = cmd.toUpperCase();
+            const isAbsolute = cmd === cmdUpper;
+            
+            let i = 0;
+            while (i < argList.length) {
+                if (['M', 'L', 'T'].includes(cmdUpper)) {
+                    let x = parseFloat(argList[i]);
+                    let y = parseFloat(argList[i+1]);
+                    // On recale X pour que la lettre commence à X=20 (marge gauche)
+                    let tx = isAbsolute ? (x - bbox.x) + 20 : x;
+                    // On inverse Y par rapport à la ligne de base
+                    let ty = isAbsolute ? (flipY ? baseline - y : y) : (flipY ? -y : y);
+                    newArgs.push(tx.toFixed(2), ty.toFixed(2));
+                    i += 2;
+                } else if (['H'].includes(cmdUpper)) {
+                    let x = parseFloat(argList[i]);
+                    let tx = isAbsolute ? (x - bbox.x) + 20 : x;
+                    newArgs.push(tx.toFixed(2));
+                    i += 1;
+                } else if (['V'].includes(cmdUpper)) {
+                    let y = parseFloat(argList[i]);
+                    let ty = isAbsolute ? (flipY ? baseline - y : y) : (flipY ? -y : y);
+                    newArgs.push(ty.toFixed(2));
+                    i += 1;
+                } else if (['C'].includes(cmdUpper)) {
+                    for(let j=0; j<3; j++) {
+                        let x = parseFloat(argList[i+j*2]);
+                        let y = parseFloat(argList[i+j*2+1]);
+                        let tx = isAbsolute ? (x - bbox.x) + 20 : x;
+                        let ty = isAbsolute ? (flipY ? baseline - y : y) : (flipY ? -y : y);
+                        newArgs.push(tx.toFixed(2), ty.toFixed(2));
+                    }
+                    i += 6;
+                } else if (['S', 'Q'].includes(cmdUpper)) {
+                    for(let j=0; j<2; j++) {
+                        let x = parseFloat(argList[i+j*2]);
+                        let y = parseFloat(argList[i+j*2+1]);
+                        let tx = isAbsolute ? (x - bbox.x) + 20 : x;
+                        let ty = isAbsolute ? (flipY ? baseline - y : y) : (flipY ? -y : y);
+                        newArgs.push(tx.toFixed(2), ty.toFixed(2));
+                    }
+                    i += 4;
+                } else if (['A'].includes(cmdUpper)) {
+                    let rx = parseFloat(argList[i]);
+                    let ry = parseFloat(argList[i+1]);
+                    let rot = argList[i+2];
+                    let laf = argList[i+3];
+                    let sf = argList[i+4];
+                    let x = parseFloat(argList[i+5]);
+                    let y = parseFloat(argList[i+6]);
+                    
+                    let tx = isAbsolute ? (x - bbox.x) + 20 : x;
+                    let ty = isAbsolute ? (flipY ? baseline - y : y) : (flipY ? -y : y);
+                    if (flipY) sf = sf === "1" ? "0" : "1";
+                    
+                    newArgs.push(rx.toFixed(2), ry.toFixed(2), rot, laf, sf, tx.toFixed(2), ty.toFixed(2));
+                    i += 7;
+                } else {
+                    newArgs.push(argList[i]);
+                    i += 1;
+                }
+            }
+            return cmd + newArgs.join(' ');
+        });
+      }
+
+      function exportSVGFont() {
+        if (Object.keys(glyphData).length === 0) return alert("Ajoutez au moins une lettre !");
+
+        const fontName = document.getElementById("fontName").value || "AxidrawFont";
+        const baseline = parseFloat(document.getElementById("baseline").value) || 800;
+        const descent = 1000 - baseline;
+        
+        let svgContent = `<?xml version="1.0" encoding="UTF-8" standalone="no"?>\n`;
+        svgContent += `<svg xmlns="http://www.w3.org/2000/svg" version="1.1">\n`;
+        svgContent += `  <defs>\n`;
+        svgContent += `    <font id="${fontName}" horiz-adv-x="500">\n`;
+        svgContent += `      <font-face font-family="${fontName}" units-per-em="1000" ascent="${baseline}" descent="${descent}" />\n`;
+        
+        svgContent += `      <missing-glyph horiz-adv-x="500" d="M0,0 L500,0 L500,1000 L0,1000 z" />\n`;
+        svgContent += `      <glyph glyph-name="space" unicode=" " horiz-adv-x="300" />\n`;
+
+        for (const [char, data] of Object.entries(glyphData)) {
+            const safeChar = char.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&apos;");
+            const glyphName = char === " " ? "space" : `char_${char.charCodeAt(0)}`;
+            
+            svgContent += `      <glyph glyph-name="${glyphName}" unicode="${safeChar}" horiz-adv-x="${data.width}" d="${data.d}" />\n`;
+        }
+
+        svgContent += `    </font>\n`;
+        svgContent += `  </defs>\n`;
+        svgContent += `</svg>`;
+
+        const blob = new Blob([svgContent], { type: "image/svg+xml;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `${fontName}.svg`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+      }
+      window.onload = initGrid;
+    </script>
+  </body>
+</html>
+
